@@ -47,6 +47,26 @@ export const clearPasswordRecoveryRedirect = (): void => {
   window.sessionStorage.removeItem(recoveryStorageKey)
 }
 
+const securityStepUpMessage = 'Phiên bảo mật cần xác nhận lại. Vui lòng thử thao tác và nhập mật khẩu hiện tại; nếu phiên đã hết hạn, hãy đăng nhập lại.'
+
+/** True when the server rejected a write until the session re-confirms the password. */
+export const isSecurityStepUpError = (error: unknown): boolean =>
+  error instanceof Error && (error.message === securityStepUpMessage || error.message.includes('Management MFA/session verification required'))
+
+/**
+ * Run a management write; if the server asks for a fresh password confirmation,
+ * open the confirmation dialog and retry the write once.
+ */
+export async function withPasswordStepUp<T>(requirePassword: (title: string) => Promise<void>, title: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    if (!isSecurityStepUpError(error)) throw error
+    await requirePassword(title)
+    return run()
+  }
+}
+
 export async function safeQuery<T>(
   queryFn: () => PromiseLike<{ data: T | null; error: any }>
 ): Promise<T> {
@@ -55,7 +75,7 @@ export async function safeQuery<T>(
     if (error) {
       const errorMessage = String(error.message || '')
       if (errorMessage.includes('Management MFA/session verification required')) {
-        throw new Error('Phiên bảo mật cần xác nhận lại. Vui lòng thử thao tác và nhập mật khẩu hiện tại; nếu phiên đã hết hạn, hãy đăng nhập lại.')
+        throw new Error(securityStepUpMessage)
       }
       const missingTableMatch = errorMessage.match(/Could not find the table '([^']+)'/i)
       const missingTable = missingTableMatch?.[1]

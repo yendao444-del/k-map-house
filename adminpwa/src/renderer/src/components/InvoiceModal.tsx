@@ -12,7 +12,9 @@ import {
   type Room,
   type Tenant
 } from '../lib/db'
+import { withPasswordStepUp } from '../lib/supabase'
 import { PaymentModal } from './PaymentModal'
+import { usePasswordConfirmation } from './PasswordConfirmationDialog'
 
 interface InvoiceModalProps {
   room: Room
@@ -504,9 +506,11 @@ export function InvoiceModal({ room, tenant, onClose }: InvoiceModalProps) {
     )
   }, [existingInvoices, billingReason, billingMonth, billingYear, currentTenantId])
 
+  const { requirePassword, passwordConfirmation } = usePasswordConfirmation()
+
   const invoiceMutation = useMutation({
-    mutationFn: async () => {
-      return createInvoice({
+    mutationFn: () => withPasswordStepUp(requirePassword, 'Xác nhận mật khẩu để lập hóa đơn', () =>
+      createInvoice({
         room_id: room.id,
         tenant_id: currentTenantId || '',
         billing_reason: billingReason,
@@ -555,7 +559,7 @@ export function InvoiceModal({ room, tenant, onClose }: InvoiceModalProps) {
         transfer_water_usage: transferWaterUsage,
         new_room_days: newRoomDays
       })
-    },
+    ),
     onSuccess: async () => {
       // Khi lập hóa đơn tháng đầu → cập nhật ngày vào ở chính thức (đã thanh toán = đã chắc chắn)
       if (billingReason === 'first_month' && invoiceDate) {
@@ -1449,6 +1453,7 @@ export function InvoiceModal({ room, tenant, onClose }: InvoiceModalProps) {
           </div>
         </div>
       )}
+      {passwordConfirmation}
       {payingInvoice && (
         <PaymentModal
           invoice={payingInvoice}
