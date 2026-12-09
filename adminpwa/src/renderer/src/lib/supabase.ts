@@ -70,11 +70,14 @@ const reactiveWrite = (url: string, method?: string): boolean =>
 
 /** null when the check itself could not run (offline, timeout): the write then goes ahead and fails on its own. */
 async function sessionMayWrite(headers: Headers, sensitive: boolean): Promise<boolean | null> {
-  const probe = new Headers({ 'Content-Type': 'application/json' })
+  const probe = new Headers({ Accept: 'application/json' })
   for (const name of ['apikey', 'authorization']) { const value = headers.get(name); if (value) probe.set(name, value) }
   try {
-    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/security_management_access_allowed`, {
-      method: 'POST', headers: probe, body: JSON.stringify({ p_sensitive: sensitive }), cache: 'no-store'
+    // Must be GET: the db-pre-request hook (security_management_pre_request)
+    // treats every POST as a write and would reject this very check with the
+    // step-up error, hiding the fact that a password would unlock the session.
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/security_management_access_allowed?p_sensitive=${sensitive}`, {
+      method: 'GET', headers: probe, cache: 'no-store'
     })
     if (!response.ok) return false
     return (await response.json()) === true
