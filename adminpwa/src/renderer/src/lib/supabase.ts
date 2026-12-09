@@ -40,7 +40,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
 // request are retried once after a confirmation, so no form ever surfaces the raw step-up error.
 type PasswordStepUpHandler = (title: string) => Promise<void>
 let passwordStepUpHandler: PasswordStepUpHandler | null = null
+// The clearance belongs to one access token: signing out or switching account
+// (a different Authorization header) never reuses another session's clearance.
 let writeReadyUntil = 0
+let writeReadyToken = ''
 let writeReadiness: Promise<void> | null = null
 const stepUpTitle = 'Xác nhận mật khẩu để lưu thay đổi'
 const stepUpCancelled = 'Đã hủy xác nhận mật khẩu. Thay đổi chưa được lưu.'
@@ -65,28 +68,40 @@ const proactiveWrite = (url: string, method?: string): boolean => {
 const reactiveWrite = (url: string, method?: string): boolean =>
   writeMethod(method) && url.includes('/rest/v1/rpc/') && !url.includes('/rpc/security_') && !url.includes('/rpc/resolve_login_email')
 
-async function sessionMayWrite(headers: Headers, sensitive: boolean): Promise<boolean> {
+/** null when the check itself could not run (offline, timeout): the write then goes ahead and fails on its own. */
+async function sessionMayWrite(headers: Headers, sensitive: boolean): Promise<boolean | null> {
   const probe = new Headers({ 'Content-Type': 'application/json' })
   for (const name of ['apikey', 'authorization']) { const value = headers.get(name); if (value) probe.set(name, value) }
-  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/security_management_access_allowed`, {
-    method: 'POST', headers: probe, body: JSON.stringify({ p_sensitive: sensitive }), cache: 'no-store'
-  })
-  if (!response.ok) return false
-  return (await response.json()) === true
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/security_management_access_allowed`, {
+      method: 'POST', headers: probe, body: JSON.stringify({ p_sensitive: sensitive }), cache: 'no-store'
+    })
+    if (!response.ok) return false
+    return (await response.json()) === true
+  } catch {
+    return null
+  }
 }
 
+/** Rejects only when the user cancels the password dialog. */
 function ensureWriteReady(headers: Headers, force = false): Promise<void> {
-  if (!force && Date.now() < writeReadyUntil) return Promise.resolve()
+  const token = headers.get('authorization') ?? ''
+  if (!force && token === writeReadyToken && Date.now() < writeReadyUntil) return Promise.resolve()
   if (writeReadiness) return writeReadiness
+  const clear = (ms: number) => { writeReadyToken = token; writeReadyUntil = Date.now() + ms }
   writeReadiness = (async () => {
     try {
-      if (!force && await sessionMayWrite(headers, true)) { writeReadyUntil = Date.now() + 2_000; return }
-      // Not even a valid management session: let the write fail with its own message.
-      if (!(await sessionMayWrite(headers, false))) return
-      if (!passwordStepUpHandler) return
+      if (!force) {
+        const allowed = await sessionMayWrite(headers, true)
+        if (allowed !== false) { if (allowed) clear(2_000); return }
+      }
+      // Not a valid management session at all: a password will not help, so let
+      // the write fail with its own message.
+      if ((await sessionMayWrite(headers, false)) !== true || !passwordStepUpHandler) return
       await passwordStepUpHandler(stepUpTitle)
-      // The server accepts a password confirmation for 5 minutes.
-      writeReadyUntil = Date.now() + 4 * 60_000
+      // Trust the confirmation only once the server agrees (it is bound to this
+      // session's network and browser); the server accepts it for 5 minutes.
+      if ((await sessionMayWrite(headers, true)) === true) clear(4 * 60_000)
     } finally {
       writeReadiness = null
     }
