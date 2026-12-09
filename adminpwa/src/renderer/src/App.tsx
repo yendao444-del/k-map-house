@@ -1,4 +1,5 @@
 import React, { Component, Suspense, lazy, useState, useEffect, useMemo, useCallback, type ErrorInfo, type ReactNode } from 'react'
+import { GlobalPasswordStepUpHost } from './components/PasswordConfirmationDialog'
 import { MfaChallengeRequired, SecurityStepUpRequired, securityState, isProfileSecurityFlowPending } from './lib/mfa'
 import { getManagementSessionExpiry, isManagementSessionExpired } from './lib/auth-storage'
 import {
@@ -2691,6 +2692,7 @@ const App: React.FC = () => {
   return (
     <Suspense fallback={<TabLoading />}>
       <div className="pwa-app text-sm text-gray-800 antialiased h-screen flex flex-col overflow-hidden bg-gray-100">
+        <GlobalPasswordStepUpHost />
         {import.meta.env.VITE_CONTRACT_TEST === '1' && <div className="shrink-0 bg-amber-100 px-4 py-1 text-center text-xs font-semibold text-amber-900">MÔI TRƯỜNG TEST · Phòng 999 · Dữ liệu riêng, không kết nối SePay thật</div>}
         {invoiceGuardNotice &&
           (() => {

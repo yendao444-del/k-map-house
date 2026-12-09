@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Eye, EyeOff, RefreshCw, ShieldCheck, X } from 'lucide-react'
 import { confirmSensitivePassword, hasRecentPasswordConfirmation } from '../lib/mfa'
+import { setPasswordStepUpHandler } from '../lib/supabase'
 
 type PendingConfirmation = { title: string; resolve: () => void; reject: (error: Error) => void }
 
@@ -49,6 +50,18 @@ export function usePasswordConfirmation(options: { tone?: Tone } = {}) {
       document.body
     ) : null
   }
+}
+
+/**
+ * Mounted once in the signed-in shell: lets every data write ask for the
+ * current password when the server requires a fresh confirmation.
+ */
+export function GlobalPasswordStepUpHost(): React.JSX.Element | null {
+  const { requirePassword, passwordConfirmation } = usePasswordConfirmation()
+  const latest = useRef(requirePassword)
+  latest.current = requirePassword
+  useEffect(() => setPasswordStepUpHandler(title => latest.current(title)), [])
+  return passwordConfirmation
 }
 
 function PasswordConfirmationDialog({ title, tone, onFinish }: { title: string; tone: Tone; onFinish: (accepted: boolean) => void }) {

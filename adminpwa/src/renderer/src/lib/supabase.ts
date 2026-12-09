@@ -29,6 +29,106 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Thiếu biến môi trường Supabase.')
 }
 
+// ---------------------------------------------------------------------------
+// Write step-up. Every management write is guarded server-side by
+// security_management_access_allowed(true): a trusted-device session (or one
+// whose Authenticator check is older than the recent window) must re-confirm
+// the password within the last 5 minutes. Instead of each form handling this,
+// every write that leaves the app passes through here: we ask the server
+// whether the session may write, open the password dialog when it may not,
+// and only then send the write. Writes the server still rejects with a step-up
+// request are retried once after a confirmation, so no form ever surfaces the raw step-up error.
+type PasswordStepUpHandler = (title: string) => Promise<void>
+let passwordStepUpHandler: PasswordStepUpHandler | null = null
+let writeReadyUntil = 0
+let writeReadiness: Promise<void> | null = null
+const stepUpTitle = 'Xác nhận mật khẩu để lưu thay đổi'
+const stepUpCancelled = 'Đã hủy xác nhận mật khẩu. Thay đổi chưa được lưu.'
+
+/** Registered by the app shell; returns an unregister function. */
+export function setPasswordStepUpHandler(handler: PasswordStepUpHandler): () => void {
+  passwordStepUpHandler = handler
+  return () => { if (passwordStepUpHandler === handler) passwordStepUpHandler = null }
+}
+
+const writeMethod = (method?: string) => !!method && !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+
+/** Table writes and storage changes: checked before they are sent. */
+const proactiveWrite = (url: string, method?: string): boolean => {
+  if (!writeMethod(method)) return false
+  if (url.includes('/rest/v1/')) return !url.includes('/rest/v1/rpc/')
+  if (url.includes('/storage/v1/object/')) return !/\/storage\/v1\/object\/(sign|list|info|public|authenticated)\//.test(url)
+  return false
+}
+
+/** RPCs may be reads, so they are only retried when the server asks for step-up. */
+const reactiveWrite = (url: string, method?: string): boolean =>
+  writeMethod(method) && url.includes('/rest/v1/rpc/') && !url.includes('/rpc/security_') && !url.includes('/rpc/resolve_login_email')
+
+async function sessionMayWrite(headers: Headers, sensitive: boolean): Promise<boolean> {
+  const probe = new Headers({ 'Content-Type': 'application/json' })
+  for (const name of ['apikey', 'authorization']) { const value = headers.get(name); if (value) probe.set(name, value) }
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/security_management_access_allowed`, {
+    method: 'POST', headers: probe, body: JSON.stringify({ p_sensitive: sensitive }), cache: 'no-store'
+  })
+  if (!response.ok) return false
+  return (await response.json()) === true
+}
+
+function ensureWriteReady(headers: Headers, force = false): Promise<void> {
+  if (!force && Date.now() < writeReadyUntil) return Promise.resolve()
+  if (writeReadiness) return writeReadiness
+  writeReadiness = (async () => {
+    try {
+      if (!force && await sessionMayWrite(headers, true)) { writeReadyUntil = Date.now() + 2_000; return }
+      // Not even a valid management session: let the write fail with its own message.
+      if (!(await sessionMayWrite(headers, false))) return
+      if (!passwordStepUpHandler) return
+      await passwordStepUpHandler(stepUpTitle)
+      // The server accepts a password confirmation for 5 minutes.
+      writeReadyUntil = Date.now() + 4 * 60_000
+    } finally {
+      writeReadiness = null
+    }
+  })()
+  return writeReadiness
+}
+
+/** 'mfa' when the server explicitly asked this session to step up. */
+const stepUpDenied = async (response: Response): Promise<'mfa' | null> => {
+  if (response.status !== 401 && response.status !== 403) return null
+  const text = await response.clone().text().catch(() => '')
+  return text.includes('Management MFA/session verification required') ? 'mfa' : null
+}
+
+const cancelledResponse = () => new Response(JSON.stringify({ code: '42501', message: stepUpCancelled, details: null, hint: null }), {
+  status: 403, headers: { 'Content-Type': 'application/json' }
+})
+
+async function managementFetch(input: RequestInfo | URL, options?: RequestInit): Promise<Response> {
+  const url = String(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+  const method = options?.method ?? (input instanceof Request ? input.method : 'GET')
+  const proactive = proactiveWrite(url, method)
+  if (!proactive && !reactiveWrite(url, method)) return fetch(input, options)
+  const headers = new Headers(options?.headers ?? (input instanceof Request ? input.headers : undefined))
+  try {
+    if (proactive) await ensureWriteReady(headers)
+  } catch {
+    return cancelledResponse()
+  }
+  const response = await fetch(input, options)
+  // Table writes were cleared just before sending, so an RLS refusal there is a
+  // real permission denial; only an explicit step-up request is retried.
+  if ((await stepUpDenied(response)) !== 'mfa') return response
+  try {
+    writeReadyUntil = 0
+    await ensureWriteReady(headers, true)
+  } catch {
+    return cancelledResponse()
+  }
+  return fetch(input, options)
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   db: { schema: import.meta.env.VITE_CONTRACT_DB_SCHEMA || 'public' },
   auth: { storage: authStorage, storageKey: authStorageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -36,7 +136,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     fetch: (input, options) => {
       const url = String(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
       const securityRequest = url.includes('/auth/v1/') || url.includes('/rpc/resolve_login_email') || url.includes('/rpc/security_mfa_readiness') || url.includes('/rpc/management_user_directory') || (url.includes('/rest/v1/users?') && (!options?.method || options.method === 'GET'))
-      return securityRequest ? securityFetch(input, options) : fetch(input, options)
+      return securityRequest ? securityFetch(input, options) : managementFetch(input, options)
     }
   }
 })
