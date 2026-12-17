@@ -1,4 +1,4 @@
-import { approvedEmailBanners, type EmailTemplateId } from './approved-email-banners'
+import { approvedEmailBannerMeta, type EmailTemplateId } from './approved-email-banner-meta'
 
 export type InvoiceEmailLine = {
   label: string
@@ -45,7 +45,7 @@ function templateFor(c: NotificationEmailLayout): EmailTemplateId {
 // One HTML renderer for Gmail MIME, Resend and local previews. All text is live;
 // only the illustrated header is cropped from the user-approved visual demo.
 export function buildNotificationEmailLayout(c: NotificationEmailLayout): string {
-  const id = templateFor(c), banner = approvedEmailBanners[id]
+  const id = templateFor(c), banner = approvedEmailBannerMeta[id]
   const color = ['04','05','06','07'].includes(id.slice(0,2)) ? '#c81e25'
     : ['08','10','11','12'].includes(id.slice(0,2)) ? '#a95700'
     : ['13','14'].includes(id.slice(0,2)) ? '#5b31a4'

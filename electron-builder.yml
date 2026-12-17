@@ -74,6 +74,13 @@ files:
   - '!*.{bat,sql,code-workspace}'
   - '!{_tmp_min_app.js,debug_json.js,demo_doi_soat.html,download_vehicles.js,extract_from_view_file.js,find_creation.js,find_full_backup.js,find_lines.js,getfont.js,restore_html.js,]}'
 asar: true
+# Stop the shipped "DBY Home.exe" from being reused as a general Node.js runtime
+# (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect). Asar integrity is left off
+# because quick updates replace app.asar in place.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
 asarUnpack:
   - resources/**
   - node_modules/sharp/**

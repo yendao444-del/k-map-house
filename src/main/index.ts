@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, clipboard, dialog, ClipboardItem, nativeImage } from 'electron'
+import { app, shell, BrowserWindow, clipboard, dialog, ClipboardItem, nativeImage, session } from 'electron'
 import { registerTrustedRenderer, trustedIpcMain as ipcMain } from './trusted-ipc'
 import { pathToFileURL } from 'node:url'
 import 'dotenv/config'
@@ -10,7 +10,9 @@ import {
   existsSync,
   mkdirSync,
   copyFileSync,
-  appendFileSync
+  appendFileSync,
+  renameSync,
+  unlinkSync
 } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -158,9 +160,24 @@ function readDBFile(): DBState | null {
   }
 }
 
-function writeDBFile(data: DBState): void {
+// Write to a sibling file first, then swap it in, so a crash or power cut in the
+// middle of a save leaves the previous file intact instead of a truncated one.
+function writeJsonFileSafely(targetPath: string, data: unknown): void {
   mkdirSync(app.getPath('userData'), { recursive: true })
-  writeFileSync(getDBPath(), JSON.stringify(data, null, 2), 'utf-8')
+  const content = JSON.stringify(data, null, 2)
+  const tempPath = `${targetPath}.${process.pid}.tmp`
+  writeFileSync(tempPath, content, 'utf-8')
+  try {
+    renameSync(tempPath, targetPath)
+  } catch {
+    // Antivirus or a backup tool can briefly lock the target on Windows.
+    writeFileSync(targetPath, content, 'utf-8')
+    try { unlinkSync(tempPath) } catch { /* leftover temp file is harmless */ }
+  }
+}
+
+function writeDBFile(data: DBState): void {
+  writeJsonFileSafely(getDBPath(), data)
 }
 
 function setupDBHandlers(): void {
@@ -259,8 +276,7 @@ function setupInvestmentHandlers(): void {
     return fetchFundNav(symbol)
   })
   ipcMain.handle('investment:write', (_event, data: InvestmentStore) => {
-    mkdirSync(app.getPath('userData'), { recursive: true })
-    writeFileSync(getInvestmentPath(), JSON.stringify(withoutCrypto(data), null, 2), 'utf-8')
+    writeJsonFileSafely(getInvestmentPath(), withoutCrypto(data))
     return true
   })
 }
@@ -1482,6 +1498,14 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
   electronApp.setAppUserModelId(contractTestMode ? 'com.kmaphouse.contracttest' : 'com.kmaphouse.app')
   writeDebugLog('app:ready', { version: app.getVersion(), userData: app.getPath('userData') })
   ensureDBLocation()
+
+  // Electron grants every web permission (camera, microphone, location,
+  // notifications…) unless the app says otherwise. The UI only copies text to
+  // the clipboard and may go full screen; refuse everything else.
+  const allowedPermissions = new Set(['clipboard-sanitized-write', 'fullscreen'])
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => {
+    callback(allowedPermissions.has(permission))
+  })
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

@@ -1,6 +1,20 @@
 import { useState, useMemo } from 'react'
 import { HoldingRecord, TransactionRecord } from '../../lib/investment-store'
 import { PiggyBank, Landmark, Plus, ArrowUpRight, Percent, ShieldCheck, Clock3, Coins, Edit2, X } from 'lucide-react'
+import vcbLogo from './assets/banks/VCB.webp'
+import mbLogo from './assets/banks/MB.webp'
+import tcbLogo from './assets/banks/TCB.webp'
+import vpbLogo from './assets/banks/VPB.webp'
+import bidvLogo from './assets/banks/BIDV.webp'
+import agribankLogo from './assets/banks/VBA.webp'
+import acbLogo from './assets/banks/ACB.webp'
+import './savings-card.css'
+
+const BANK_LOGOS: Record<string, string> = {
+  vietcombank: vcbLogo, 'mb bank': mbLogo, mbbank: mbLogo, mb: mbLogo, techcombank: tcbLogo,
+  vpbank: vpbLogo, bidv: bidvLogo, agribank: agribankLogo, acb: acbLogo
+}
+const bankLogo = (bank: string): string | undefined => BANK_LOGOS[bank.trim().toLowerCase()]
 
 interface SavingsTrackerProps {
   holdings: HoldingRecord[]
@@ -253,7 +267,7 @@ export function SavingsTracker({
                 const expectedInterest = calculateExpectedInterest(meta.principal, meta.rate, meta.term)
 
                 return (
-                  <article className="savings-card" key={holding.symbol}>
+                  <article className={`savings-card${daysRemaining <= 7 && !isNoTerm && isValidDates ? ' is-maturing' : ''}`} key={holding.symbol}>
                     {/* Top Right Actions */}
                     <div className="savings-card-top-actions">
                       <button
@@ -285,8 +299,8 @@ export function SavingsTracker({
 
                     <div className="savings-card-top">
                       <div className="bank-info">
-                        <span className="bank-avatar">
-                          {meta.bank.slice(0, 3).toUpperCase()}
+                        <span className={`bank-avatar${bankLogo(meta.bank) ? ' has-logo' : ''}`}>
+                          {bankLogo(meta.bank) ? <img src={bankLogo(meta.bank)} alt="" /> : meta.bank.slice(0, 3).toUpperCase()}
                         </span>
                         <div>
                           <h3 className="bank-name">{meta.bank}</h3>

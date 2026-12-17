@@ -41,6 +41,8 @@ async function main() {
     manifest.push({ id: d.id, source: file, crop, sha256: crypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length })
   }
   fs.writeFileSync('src/shared/approved-email-banners.ts', '// Generated from approved email demos by scripts/package-approved-email-banners.cjs.\nexport const approvedEmailBanners = ' + JSON.stringify(assets, null, 2) + ' as const\nexport type EmailTemplateId = keyof typeof approvedEmailBanners\n')
+  const meta = Object.fromEntries(Object.entries(assets).map(([id, asset]) => [id, { cid: asset.cid, alt: asset.alt }]))
+  fs.writeFileSync('src/shared/approved-email-banner-meta.ts', '// Generated from approved email demos by scripts/package-approved-email-banners.cjs.\n// Banner ids and labels only: the image data lives in approved-email-banners.ts so\n// building an email does not load ~2 MB of base64 into the app start-up bundle.\nexport const approvedEmailBannerMeta = ' + JSON.stringify(meta, null, 2) + ' as const\nexport type EmailTemplateId = keyof typeof approvedEmailBannerMeta\n')
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
   const cards = await Promise.all(defs.map(async (d, i) => ({ input: await sharp(path.join(out, d.id + '.png')).resize({ width: 280, height: 190, fit: 'contain', background: 'white' }).toBuffer(), left: (i % 3) * 290, top: Math.floor(i / 3) * 200 })))
   await sharp({ create: { width: 870, height: Math.ceil(defs.length / 3) * 200, channels: 3, background: 'white' } }).composite(cards).png().toFile(path.join(out, 'banner-contact-sheet.png'))

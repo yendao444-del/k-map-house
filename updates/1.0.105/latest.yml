@@ -1,0 +1,8 @@
+version: 1.0.105
+files:
+  - url: DBYHOME-1.0.105-setup.exe
+    sha512: tK7BV1LqTIsXvrAPKYbfnK4VeugTlM1Zr/uAoM448pKblgbGPEOJyHxUsdan4BuWtGD0v7n3fFaBvKgnZmK4Pg==
+    size: 151804835
+path: DBYHOME-1.0.105-setup.exe
+sha512: tK7BV1LqTIsXvrAPKYbfnK4VeugTlM1Zr/uAoM448pKblgbGPEOJyHxUsdan4BuWtGD0v7n3fFaBvKgnZmK4Pg==
+releaseDate: '2026-12-17T08:06:54.229Z'

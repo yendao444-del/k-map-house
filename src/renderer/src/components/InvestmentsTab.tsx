@@ -1073,6 +1073,23 @@ export function InvestmentsTab({ userRole, portfolio = 'property' }: { userRole?
     void load()
     return () => { loadMounted.current = false }
   }, [load])
+  // Another user's commit is not pushed to this screen (the portfolio tables
+  // are RPC-only, outside Realtime), so poll quietly while visible and on focus.
+  useEffect(() => {
+    let active = true
+    const refreshStore = () => {
+      if (document.visibilityState !== 'visible' || savingTransaction.current || pendingLoad.current) return
+      void readInvestmentStore(portfolio).then(result => {
+        if (!active || savingTransaction.current || pendingLoad.current) return
+        setStore(current => JSON.stringify(current) === JSON.stringify(result.data) ? current : result.data)
+      }).catch(() => {})
+    }
+    const timer = window.setInterval(refreshStore, 10000)
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshStore() }
+    window.addEventListener('focus', refreshStore)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refreshStore); document.removeEventListener('visibilitychange', onVisible) }
+  }, [portfolio])
   useEffect(() => {
     if (personal) return
     let active = true

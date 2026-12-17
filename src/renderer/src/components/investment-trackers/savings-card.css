@@ -1,0 +1,104 @@
+/* Savings passbook cards, direction C (crisp, high contrast) in the Electron
+   DBY palette: frame #084632, accent #1f5c3c, lime #76c41f, text #13261c.
+   Scoped to the tracker and marked !important to win over the older theme
+   layers in original-trackers.css / investment-dark.css. */
+.investment-dark .savings-tracker-container .savings-card.savings-card,
+.savings-tracker-container .savings-card.savings-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #d3e1d7 !important;
+  border-left: 4px solid #1f5c3c !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(8, 70, 50, 0.06), 0 8px 20px rgba(8, 70, 50, 0.06) !important;
+}
+.investment-dark .savings-tracker-container .savings-card.savings-card:hover,
+.savings-tracker-container .savings-card.savings-card:hover {
+  border-color: #b9d2c1 !important;
+  border-left-color: #1f5c3c !important;
+  box-shadow: 0 2px 4px rgba(8, 70, 50, 0.08), 0 14px 28px rgba(8, 70, 50, 0.1) !important;
+}
+.savings-tracker-container .savings-card.savings-card.is-maturing { border-left-color: #c98a00 !important; }
+
+/* Header: real bank logo tile, dark name, strong green rate. */
+.savings-tracker-container .savings-card.savings-card .bank-avatar {
+  border: 1px solid #e1ebe4 !important;
+  background: #f3f8f4 !important;
+  color: #1f5c3c !important;
+  font-weight: 800 !important;
+}
+.savings-tracker-container .savings-card.savings-card .bank-avatar.has-logo {
+  width: 52px !important;
+  padding: 4px 6px !important;
+  background: #ffffff !important;
+}
+.savings-tracker-container .savings-card.savings-card .bank-avatar.has-logo img { width: 100%; height: 100%; object-fit: contain; }
+.savings-tracker-container .savings-card.savings-card .bank-name { color: #13261c !important; font-weight: 800 !important; }
+.savings-tracker-container .savings-card.savings-card .savings-badge-term { color: #3d5246 !important; font-weight: 600 !important; }
+.savings-tracker-container .savings-card.savings-card .savings-rate-tag strong { color: #1f5c3c !important; font-weight: 800 !important; }
+.savings-tracker-container .savings-card.savings-card .savings-rate-tag span { color: #3d5246 !important; }
+
+/* Amounts: dark principal, green interest, labels no longer washed out. */
+.savings-tracker-container .savings-card.savings-card .savings-card-metrics {
+  border: 1px solid #e1ebe4 !important;
+  background: #f7faf8 !important;
+}
+.savings-tracker-container .savings-card.savings-card .metric-label,
+.savings-tracker-container .savings-card.savings-card .date-col span,
+.savings-tracker-container .savings-card.savings-card .progress-labels span { color: #3d5246 !important; font-weight: 500 !important; }
+.savings-tracker-container .savings-card.savings-card .metric-value,
+.savings-tracker-container .savings-card.savings-card .date-col strong { color: #13261c !important; font-weight: 700 !important; }
+.savings-tracker-container .savings-card.savings-card .metric-value.text-positive { color: #2e7d4a !important; }
+
+/* Progress: saturated track and a days-left pill (amber when ≤ 7 days). */
+.savings-tracker-container .savings-card.savings-card .savings-progress-track { background: #e3ece6 !important; }
+.savings-tracker-container .savings-card.savings-card .savings-progress-bar { background: linear-gradient(90deg, #1f5c3c 0%, #2e7d4a 60%, #76c41f 100%) !important; }
+.savings-tracker-container .savings-card.savings-card .progress-labels strong {
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #e6f2ea !important;
+  color: #1f5c3c !important;
+  font-weight: 700 !important;
+}
+.savings-tracker-container .savings-card.savings-card.is-maturing .progress-labels strong { background: #fff1d6 !important; color: #9a5b00 !important; }
+.savings-tracker-container .savings-card.savings-card.is-maturing .savings-progress-bar { background: linear-gradient(90deg, #1f5c3c 0%, #c98a00 100%) !important; }
+
+.savings-tracker-container .savings-card.savings-card .maturity-action-hint {
+  border: 1px solid #d3e1d7 !important;
+  background: #f3f8f4 !important;
+  color: #3d5246 !important;
+}
+.savings-tracker-container .savings-card.savings-card .maturity-action-hint strong { color: #1f5c3c !important; font-weight: 700 !important; }
+
+/* Settle button: outlined accent, fills on hover. */
+.savings-tracker-container .savings-card.savings-card .settle-btn {
+  border: 1.5px solid #1f5c3c !important;
+  background: #ffffff !important;
+  color: #1f5c3c !important;
+  font-weight: 700 !important;
+}
+.savings-tracker-container .savings-card.savings-card .settle-btn:hover { background: #1f5c3c !important; color: #ffffff !important; }
+.savings-tracker-container .savings-card.savings-card .settle-btn:focus-visible { outline: 2px solid #76c41f; outline-offset: 2px; }
+
+.savings-tracker-container .savings-card.savings-card .savings-card-top-actions .action-btn { color: #5f7167 !important; }
+
+/* Match the approved mock (generated_demos/savings-color/c2): borderless logo
+   tile, larger readable labels, bold maturity row and days-elapsed text. */
+.savings-tracker-container .savings-card.savings-card .bank-avatar.has-logo { border-color: transparent !important; box-shadow: none !important; }
+.savings-tracker-container .savings-card.savings-card .bank-name { font-size: 18px !important; }
+.savings-tracker-container .savings-card.savings-card .savings-rate-tag strong { font-size: 20px !important; }
+.savings-tracker-container .savings-card.savings-card .metric-label,
+.savings-tracker-container .savings-card.savings-card .date-col span { font-size: 12.5px !important; }
+.savings-tracker-container .savings-card.savings-card .metric-value { font-size: 17px !important; }
+.savings-tracker-container .savings-card.savings-card .progress-labels span { color: #13261c !important; font-weight: 600 !important; font-size: 12.5px !important; }
+.savings-tracker-container .savings-card.savings-card .maturity-action-hint,
+.savings-tracker-container .savings-card.savings-card .maturity-action-hint span { color: #13261c !important; font-weight: 700 !important; font-size: 13px !important; }
+.savings-tracker-container .savings-card.savings-card .maturity-action-hint { justify-content: flex-start !important; gap: 4px; background: #eef5f0 !important; border-color: transparent !important; }
+.savings-tracker-container .savings-card.savings-card .maturity-action-hint strong { color: #13261c !important; }
+.savings-tracker-container .savings-card.savings-card .settle-btn { font-size: 14px !important; }
+
+/* User preference: no left accent stripe; maturing books keep the amber pill and bar. */
+.investment-dark .savings-tracker-container .savings-card.savings-card,
+.savings-tracker-container .savings-card.savings-card.savings-card { border-left: 1px solid #d3e1d7 !important; }
+.investment-dark .savings-tracker-container .savings-card.savings-card:hover,
+.savings-tracker-container .savings-card.savings-card.savings-card:hover { border-left: 1px solid #b9d2c1 !important; }

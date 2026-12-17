@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getEmailNotificationDeliveries,
@@ -19,7 +19,12 @@ import {
   getManualEmailTargets,
   manualEmailKey
 } from '../lib/notification-email'
-import { EmailNotificationSandbox } from './EmailNotificationSandbox'
+
+// The test sandbox previews every email banner (~2 MB of images); load it only
+// when the user opens test mode instead of with the Settings tab.
+const EmailNotificationSandbox = lazy(() =>
+  import('./EmailNotificationSandbox').then((module) => ({ default: module.EmailNotificationSandbox }))
+)
 
 export function EmailNotificationPanel({
   user,
@@ -150,13 +155,15 @@ export function EmailNotificationPanel({
   })
   if (testMode)
     return (
-      <EmailNotificationSandbox
-        onBack={() => {
-          setTestMode(false)
-          setNotice('')
-        }}
-        onClose={onClose}
-      />
+      <Suspense fallback={<section className="bg-white p-5 text-sm text-slate-500">Đang mở chế độ thử email…</section>}>
+        <EmailNotificationSandbox
+          onBack={() => {
+            setTestMode(false)
+            setNotice('')
+          }}
+          onClose={onClose}
+        />
+      </Suspense>
     )
   return (
     <section className="bg-white p-5">
